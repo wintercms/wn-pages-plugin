@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
 use Winter\Storm\Parse\Syntax\Parser as SyntaxParser;
+use Winter\Storm\Support\Facades\Block;
 use Winter\Storm\Support\Str;
 
 /**
@@ -94,7 +95,15 @@ class Controller
         return $cmsPage;
     }
 
-    public function injectPageTwig($page, $loader, $twig)
+    /**
+     * Fills the layout's placeholders with the static page's placeholder contents.
+     *
+     * The contents are set as layout blocks as they are, the way `{% put %}` would, without rendering the page's code
+     * section as a Twig template: placeholder contents are written by content editors, so they are text like the page
+     * markup. Snippets and global variables in them are still processed when the block is displayed (see
+     * getPlaceholderContents()).
+     */
+    public function registerPlaceholderBlocks($page): void
     {
         if (!isset($page->apiBag['staticPage'])) {
             return;
@@ -102,11 +111,18 @@ class Controller
 
         $staticPage = $page->apiBag['staticPage'];
 
-        CmsException::mask($staticPage, 400);
-        $loader->setObject($staticPage);
-        $template = $twig->load($staticPage->getFilePath());
-        $template->render([]);
-        CmsException::unmask();
+        // getTwigContent() is what the CMS template loader read when this section was rendered as Twig
+        foreach (Page::parsePlaceholders($staticPage->getTwigContent()) as $name => $contents) {
+            Block::set($name, $contents);
+        }
+    }
+
+    /**
+     * @deprecated Use registerPlaceholderBlocks(); the page's code section is no longer rendered as Twig.
+     */
+    public function injectPageTwig($page, $loader = null, $twig = null)
+    {
+        $this->registerPlaceholderBlocks($page);
     }
 
     public function getPageContents($page)
