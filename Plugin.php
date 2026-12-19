@@ -290,11 +290,9 @@ class Plugin extends PluginBase
     {
         Event::listen('cms.page.beforeRenderPage', function ($controller, $page) {
             /*
-             * Before twig renders
+             * Before the layout renders, fill its placeholders
              */
-            $twig = $controller->getTwig();
-            $loader = $controller->getLoader();
-            Controller::instance()->injectPageTwig($page, $loader, $twig);
+            Controller::instance()->registerPlaceholderBlocks($page);
 
             /*
              * Get rendered content

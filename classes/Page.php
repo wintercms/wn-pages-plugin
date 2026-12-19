@@ -513,8 +513,8 @@ class Page extends ContentBase
     }
 
     /**
-     * Parses the page placeholder {% put %} tags and extracts the placeholder values.
-     * @return array Returns an associative array of the placeholder names and values.
+     * Returns the page's placeholder contents, keyed by placeholder name.
+     * @return array
      */
     public function getPlaceholdersAttribute()
     {
@@ -526,22 +526,32 @@ class Page extends ContentBase
             return $placeholders;
         }
 
-        $bodyNode = $this->getTwigNodeTree($this->code)->getNode('body')->getNode(0);
-        if ($bodyNode instanceof \Cms\Twig\PutNode) {
-            $bodyNode = [$bodyNode];
-        }
+        return $this->attributes['placeholders'] = static::parsePlaceholders($this->code);
+    }
 
+    /**
+     * Reads the placeholder contents out of a page's code section, where setPlaceholdersAttribute() stores them as
+     * `{% put name %}...{% endput %}` blocks.
+     *
+     * Only the block markers are read: the contents are returned as written and never parsed as Twig. Placeholder
+     * contents are entered by content editors, so they are text, like the page markup, and are not run as a template.
+     *
+     * @param string|null $code The page's code section.
+     * @return array The placeholder contents, keyed by placeholder name.
+     */
+    public static function parsePlaceholders(?string $code): array
+    {
         $result = [];
-        foreach ($bodyNode as $node) {
-            if (!$node instanceof \Cms\Twig\PutNode) {
-                continue;
-            }
 
-            $bodyNode = $node->getNode('body');
-            $result[$node->getAttribute('name')] = trim($bodyNode->getAttribute('data'));
+        if (!strlen((string) $code)) {
+            return $result;
         }
 
-        $this->attributes['placeholders'] = $result;
+        preg_match_all('/\{%-?\s*put\s+(\w+)(?:\s+append)?\s*-?%\}(.*?)\{%-?\s*endput\s*-?%\}/s', $code, $matches, PREG_SET_ORDER);
+
+        foreach ($matches as $match) {
+            $result[$match[1]] = trim($match[2]);
+        }
 
         return $result;
     }
